@@ -13,6 +13,7 @@ function Frame:SetAlpha(a)
     assert(type(a) == "number" and a >= 0 and a <= 1, "bad alpha " .. tostring(a))
     self.alpha = a
 end
+function Frame:AddMessage() end
 function Frame:GetAlpha() return self.alpha end
 function Frame:IsVisible() return self.shown end
 function Frame:Show() self.shown = true end
@@ -69,7 +70,7 @@ end
 -- Starts a fresh game: resets state, creates the named frames, loads the addon.
 function wow.load(addonDir, addonName, frameNames)
     wow.now, wow.moving, wow.combat, wow.target, wow.taxi = 1000, false, false, false, false
-    wow.grouped, wow.resting = false, false
+    wow.grouped, wow.resting, wow.subzone = false, false, ""
     wow.cursor, wow.focus, wow.mouseFoci = nil, nil, {}
     wow.unknownEvents, wow.printed, wow.frames = {}, {}, {}
 
@@ -79,6 +80,13 @@ function wow.load(addonDir, addonName, frameNames)
     _G.UnitAffectingCombat = function() return wow.combat end
     _G.IsInGroup = function() return wow.grouped end
     _G.IsResting = function() return wow.resting end
+    _G.hooksecurefunc = function(object, method, hook)
+        local original = object[method]
+        object[method] = function(...) original(...); hook(...) end
+    end
+    _G.ChatTypeInfo = { SYSTEM = { id = 1 }, CHANNEL1 = { id = 2 }, EMOTE = { id = 3 } }
+    _G.NUM_CHAT_WINDOWS = 10
+    _G.GetSubZoneText = function() return wow.subzone end
     _G.UnitExists = function() return wow.target end
     _G.UnitOnTaxi = function() return wow.taxi end
     _G.GetCursorInfo = function() if wow.cursor then return wow.cursor end end

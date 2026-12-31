@@ -8,10 +8,10 @@ A World of Warcraft: Forever addon that softly fades out the interface when you 
 |---|---|
 | In a party or raid | Everything |
 | In combat | Everything, staying 4 seconds after the fight |
-| Resting in an inn or city | The minimap and its icons |
+| In a town, inn or capital city (town names are English) | The minimap and its icons |
 | A quest marker is within the minimap's range | The minimap |
 | Out of combat, on your own | Only what your mouse is over |
-| A new say, yell, emote, channel, group, guild or whisper message, or while typing | Chat |
+| Anything new in the chat window (messages, loot, system and addon lines), or while typing | Chat |
 
 Things take 3 seconds to fade out. Everything also shows in Edit Mode, and your action
 bars show while you drag a spell or item. The minimap is switched off once it has faded.

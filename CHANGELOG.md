@@ -1,3 +1,9 @@
+## Unreleased
+
+- Towns such as Lakeshire now count as town, not only inns and capital cities
+  (matched by name, English clients).
+- Chat fades in for any new line in the chat window, not only player messages.
+
 ## Version 0.3.0
 
 - The minimap shows when a quest objective, turn-in or new quest is in range.

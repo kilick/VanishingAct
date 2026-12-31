@@ -74,6 +74,23 @@ test("public channels and emotes bring up chat too", function()
     end
 end)
 
+test("any line added to a chat window brings chat up", function()
+    wow.run(14); hidden("ChatFrame1")
+    ChatFrame1:AddMessage("You receive loot", 1, 1, 1, 1)
+    wow.run(1); visible("ChatFrame1")
+end)
+
+test("ignored kinds and hidden chat windows don't bring chat up", function()
+    VanishingActDB.publicChat, VanishingActDB.emotes = false, false
+    wow.run(14)
+    ChatFrame1:AddMessage("trade", 1, 1, 1, 2)
+    ChatFrame1:AddMessage("waves", 1, 1, 1, 3)
+    wow.run(1); hidden("ChatFrame1")
+    ChatFrame1:Hide()
+    ChatFrame1:AddMessage("unseen", 1, 1, 1, 1)
+    ChatFrame1:Show(); wow.run(1); hidden("ChatFrame1")
+end)
+
 test("typing keeps chat visible", function()
     wow.focus = ChatFrame1EditBox; wow.run(20); visible("ChatFrame1")
 end)
@@ -142,6 +159,13 @@ end)
 
 local function db() return VanishingActDB end
 local function printed() return table.concat(wow.printed, "\n") end
+
+test("a town counts as town without resting; open country doesn't", function()
+    wow.subzone = "Lakeshire"; wow.run(30)
+    assert(_G.MinimapCluster:GetAlpha() == 1, "minimap hidden in town")
+    wow.subzone = "Stonewatch Falls"; wow.run(4)
+    assert(_G.MinimapCluster:GetAlpha() == 0, "minimap shown outside town")
+end)
 
 test("the options page registers without errors", function()
     assert(not printed():find("failed to load"), printed())

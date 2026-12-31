@@ -41,12 +41,33 @@ local GROUPS = {
         "ChatFrame1EditBox", "ChatFrame1EditBoxPrompt" } },
 }
 
+-- Outdoor towns. The game only says you're resting inside an inn or a capital,
+-- so these are matched by name (English clients).
+local TOWNS = {}
+for _, town in ipairs({
+    "Goldshire", "Sentinel Hill", "Lakeshire", "Darkshire", "Thelsamar", "Kharanos",
+    "Menethil Harbor", "Southshore", "Tarren Mill", "Brill", "The Sepulcher",
+    "Refuge Pointe", "Hammerfall", "Aerie Peak", "Revantusk Village", "Booty Bay",
+    "Grom'gol Base Camp", "Rebel Camp", "Kargath", "Stonard", "Nethergarde Keep",
+    "Morgan's Vigil", "Flame Crest", "Thorium Point", "Chillwind Camp",
+    "Light's Hope Chapel", "Razor Hill", "Sen'jin Village", "Bloodhoof Village",
+    "Camp Narache", "The Crossroads", "Ratchet", "Camp Taurajo", "Dolanaar", "Auberdine",
+    "Astranaar", "Splintertree Post", "Sun Rock Retreat", "Nijel's Point",
+    "Shadowprey Village", "Freewind Post", "Theramore Isle", "Brackenwall Village",
+    "Gadgetzan", "Feathermoon Stronghold", "Camp Mojache", "Talrendis Point", "Valormok",
+    "Bloodvenom Post", "Talonbranch Glade", "Emerald Sanctuary", "Marshal's Refuge",
+    "Cenarion Hold", "Everlook", "Nighthaven", "Farholde Keep", "Rog'mar",
+    "Powderfuse Port",
+}) do
+    TOWNS[town] = true
+end
+
 -- When a group shows. Hovering the mouse shows it in every mode.
 local MODES = {
     { name = "Combat and group",
       show = function(st) return st.combat or st.grouped end },
     { name = "Combat, group and town",
-      show = function(st) return st.combat or st.grouped or st.resting end },
+      show = function(st) return st.combat or st.grouped or st.town end },
     { name = "Combat only", show = function(st) return st.combat end },
     { name = "Mouseover only", show = function() return false end },
     { name = "Always show", show = function() return true end, release = true },
@@ -167,7 +188,8 @@ local function readState(now)
     return {
         quest = isQuestNear(now),
         combat = combat or (now - combatEndedAt) < db.combatLinger,
-        resting = IsResting() and true or false, -- in an inn or city
+        -- in an inn, a capital or a town
+        town = (IsResting() or TOWNS[GetSubZoneText()]) and true or false,
         grouped = IsInGroup() and true or false,
         chat   = isTyping() or (now - chatAt) < db.chatLinger,
         -- show everything while arranging the UI
@@ -264,10 +286,40 @@ local function chatCounts(event)
     return true
 end
 
+-- Is this line one the player has chosen to ignore? Chat lines carry the id of
+-- their type, which is how public channels and emotes are told apart.
+local function isIgnoredLine(id)
+    if not (id and ChatTypeInfo) then return false end
+    for name, info in pairs(ChatTypeInfo) do
+        if info.id == id then
+            if name:match("^CHANNEL") then return not db.publicChat end
+            if name == "EMOTE" or name == "TEXT_EMOTE" then return not db.emotes end
+            return false
+        end
+    end
+    return false
+end
+
+-- Anything printed in a chat window counts: loot, system and addon messages too.
+-- A window on an unselected tab is hidden, so nothing new can be seen there.
+local function watchChatWindows()
+    for i = 1, NUM_CHAT_WINDOWS or 10 do
+        local frame = _G["ChatFrame" .. i]
+        if frame and frame.AddMessage then
+            hooksecurefunc(frame, "AddMessage", function(self, _, _, _, _, id)
+                if not db.chatMessages or not self:IsShown() then return end
+                local ok, ignored = pcall(isIgnoredLine, id)
+                if not (ok and ignored) then chatAt = GetTime() end
+            end)
+        end
+    end
+end
+
 driver:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 ~= addonName then return end
         loadSettings()
+        watchChatWindows()
         if ns.BuildOptions then
             -- the addon still works if the options page can't be built
             local ok, err = pcall(ns.BuildOptions, db)
