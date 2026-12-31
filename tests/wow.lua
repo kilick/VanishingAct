@@ -1,0 +1,84 @@
+-- A tiny fake of the parts of the WoW API that addons here use.
+-- Run tests with LuaJIT, which is Lua 5.1 like the game.
+local wow = {}
+
+local Frame = {}
+Frame.__index = Frame
+function Frame:SetScript(kind, fn) self.scripts[kind] = fn end
+function Frame:RegisterEvent(event)
+    if wow.unknownEvents[event] then error("unknown event " .. event) end
+    self.events[event] = true
+end
+function Frame:SetAlpha(a)
+    assert(type(a) == "number" and a >= 0 and a <= 1, "bad alpha " .. tostring(a))
+    self.alpha = a
+end
+function Frame:GetAlpha() return self.alpha end
+function Frame:IsVisible() return self.shown end
+function Frame:Show() self.shown = true end
+function Frame:Hide() self.shown = false end
+function Frame:IsShown() return self.shown end
+function Frame:IsMouseOver() return self.hovered end
+function Frame:GetName() return self.name end
+function Frame:GetParent() return self.parent end
+
+local function newFrame(name)
+    local f = setmetatable({ name = name, alpha = 1, shown = true, hovered = false,
+                             scripts = {}, events = {} }, Frame)
+    if name then _G[name] = f end
+    return f
+end
+
+-- Starts a fresh game: resets state, creates the named frames, loads the addon.
+function wow.load(addonDir, addonName, frameNames)
+    wow.now, wow.moving, wow.combat, wow.target, wow.taxi = 1000, false, false, false, false
+    wow.grouped, wow.resting = false, false
+    wow.cursor, wow.focus, wow.mouseFoci = nil, nil, {}
+    wow.unknownEvents, wow.printed, wow.frames = {}, {}, {}
+
+    _G.print = function(msg) table.insert(wow.printed, msg) end
+    _G.GetTime = function() return wow.now end
+    _G.IsPlayerMoving = function() return wow.moving end
+    _G.UnitAffectingCombat = function() return wow.combat end
+    _G.IsInGroup = function() return wow.grouped end
+    _G.IsResting = function() return wow.resting end
+    _G.UnitExists = function() return wow.target end
+    _G.UnitOnTaxi = function() return wow.taxi end
+    _G.GetCursorInfo = function() if wow.cursor then return wow.cursor end end
+    _G.GetCurrentKeyBoardFocus = function() return wow.focus end
+    _G.GetMouseFoci = function() return wow.mouseFoci end
+    _G.SlashCmdList = {}
+    _G.UIParent, _G.WorldFrame = {}, {}
+    _G.VanishingActDB, _G.EditModeManagerFrame = nil, nil
+    _G.CreateFrame = function()
+        local f = newFrame()
+        table.insert(wow.frames, f)
+        return f
+    end
+    for _, name in ipairs(frameNames) do
+        _G[name] = nil
+        newFrame(name)
+    end
+
+    assert(loadfile(addonDir .. "/" .. addonName .. ".lua"))(addonName, {})
+    wow.fire("ADDON_LOADED", addonName)
+end
+
+function wow.fire(event, ...)
+    for _, f in ipairs(wow.frames) do
+        if f.events[event] then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+
+-- Advance the game by some seconds, at 60 frames a second.
+function wow.run(seconds)
+    for _ = 1, math.ceil(seconds * 60) do
+        wow.now = wow.now + 1 / 60
+        for _, f in ipairs(wow.frames) do
+            if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 1 / 60) end
+        end
+    end
+end
+
+wow.newFrame = newFrame
+return wow

@@ -1,0 +1,6 @@
+package-as: VanishingAct
+
+manual-changelog: CHANGELOG.md
+
+ignore:
+  - tests

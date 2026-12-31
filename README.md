@@ -1,0 +1,45 @@
+# Vanishing Act
+
+A World of Warcraft: Forever addon that softly fades out the interface when you don't need it.
+
+## What it does
+
+| When | What shows |
+|---|---|
+| In a party or raid | Everything |
+| In combat | Everything, staying 4 seconds after the fight |
+| Resting in an inn or city | The minimap and its icons |
+| Out of combat, on your own | Only what your mouse is over |
+| A new say, yell, emote, channel, group, guild or whisper message, or while typing | Chat |
+
+Things take 3 seconds to fade out. Everything also shows in Edit Mode, and your action
+bars show while you drag a spell or item. The minimap is switched off once it has faded.
+
+## Commands
+
+- `/vact` turns it on or off
+- `/vact status` lists which interface frames it found
+- `/vact what` names the frame under your mouse (useful for bug reports)
+
+## Install by hand
+
+Copy `VanishingAct.toc` and `VanishingAct.lua` into a folder named `VanishingAct` inside `_forever_/Interface/AddOns`.
+
+## Changing the timings
+
+Edit the values at the top of `VanishingAct.lua`.
+
+## Development
+
+Needs LuaJIT and luacheck.
+
+```sh
+luacheck .
+luajit tests/vanishingact_test.lua
+```
+
+The tests run against a small fake of the game, so also try changes in game.
+
+## License
+
+MIT

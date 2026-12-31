@@ -1,0 +1,11 @@
+std = "lua51"
+max_line_length = 100
+exclude_files = { "tests" }
+
+globals = { "VanishingActDB", "SlashCmdList", "SLASH_VANISHINGACT1" }
+
+read_globals = {
+    "CreateFrame", "GetTime", "UnitAffectingCombat", "IsInGroup", "IsResting",
+    "GetCursorInfo", "GetCurrentKeyBoardFocus", "GetMouseFoci",
+    "UIParent", "WorldFrame", "EditModeManagerFrame", "Minimap",
+}
