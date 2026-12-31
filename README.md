@@ -40,6 +40,10 @@ luajit tests/vanishingact_test.lua
 
 The tests run against a small fake of the game, so also try changes in game.
 
+## Contributions
+
+This is a personal project. Issues and pull requests aren't accepted.
+
 ## License
 
 MIT
