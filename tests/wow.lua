@@ -93,6 +93,24 @@ function wow.load(addonDir, addonName, frameNames)
     _G.CreateSettingsListSectionHeaderInitializer = function(name) return { header = name } end
     _G.MinimalSliderWithSteppersMixin = { Label = { Right = 2 } }
     _G.Settings = wow.fakeSettings()
+    -- a 1000 by 1000 yard zone with the player in the middle
+    wow.quests, wow.questLines, wow.blob, wow.playerX = {}, {}, nil, 0.5
+    _G.C_Map = {
+        GetBestMapForUnit = function() return 1 end,
+        GetPlayerMapPosition = function()
+            if wow.playerX then return { GetXY = function() return wow.playerX, 0.5 end } end
+        end,
+        GetMapWorldSize = function() return 1000, 1000 end,
+    }
+    _G.C_Minimap = {
+        GetViewRadius = function() return 100 end,
+        IsInsideQuestBlob = function(id) return id == wow.blob end,
+    }
+    _G.C_QuestLog = { GetQuestsOnMap = function() return wow.quests end }
+    _G.C_QuestLine = {
+        RequestQuestLinesForMap = function() end,
+        GetAvailableQuestLines = function() return wow.questLines end,
+    }
     _G.CreateFrame = function()
         local f = newFrame()
         table.insert(wow.frames, f)

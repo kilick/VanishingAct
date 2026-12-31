@@ -55,6 +55,10 @@ function ns.BuildOptions(db)
     slider(category, db, "hoverPad", "Mouseover reach", 0, 40, 2, "px",
         "How close the mouse must be to reveal something.")
 
+    header(layout, "Minimap")
+    checkbox(category, db, "questMinimap", "Show minimap near quests",
+        "Show the minimap when a quest objective, turn-in or new quest is in its range.")
+
     header(layout, "Chat")
     checkbox(category, db, "chatMessages", "Show chat for new messages",
         "Turn off to show chat only by the mode above, mouseover or while typing.")

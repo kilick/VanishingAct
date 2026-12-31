@@ -9,6 +9,7 @@ A World of Warcraft: Forever addon that softly fades out the interface when you 
 | In a party or raid | Everything |
 | In combat | Everything, staying 4 seconds after the fight |
 | Resting in an inn or city | The minimap and its icons |
+| A quest marker is within the minimap's range | The minimap |
 | Out of combat, on your own | Only what your mouse is over |
 | A new say, yell, emote, channel, group, guild or whisper message, or while typing | Chat |
 
@@ -22,6 +23,7 @@ Open **Options > AddOns > Vanishing Act**, or type `/vact options`.
 - **Each part of the interface:** combat and group, combat, group and town, combat only,
   mouseover only, or always show. Mouseover works in every mode.
 - **Timing:** fade in, fade out, how long things stay after combat, and mouseover reach.
+- **Minimap:** whether nearby quests bring it up.
 - **Chat:** whether messages bring it up, which kinds, and for how long.
 
 The table above describes the default settings.
@@ -31,6 +33,7 @@ The table above describes the default settings.
 - `/vact` turns it on or off
 - `/vact options` opens the settings
 - `/vact status` lists which interface frames it found
+- `/vact quests` reports which quest markers it can see
 - `/vact what` names the frame under your mouse (useful for bug reports)
 
 ## Install by hand

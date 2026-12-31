@@ -1,3 +1,7 @@
+## Version 0.3.0
+
+- The minimap shows when a quest objective, turn-in or new quest is in range.
+
 ## Version 0.2.0
 
 - Options page under Options > AddOns, with a show mode for each part of the interface,

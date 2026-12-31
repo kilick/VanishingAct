@@ -62,6 +62,7 @@ local DEFAULTS = {
     chatMessages = true,
     publicChat = true,  -- General, Trade and other channels
     emotes = true,
+    questMinimap = true, -- show the minimap when quest markers are near
 }
 for _, group in ipairs(GROUPS) do
     DEFAULTS["mode_" .. group.key] = group.minimap and 2 or 1
@@ -102,11 +103,69 @@ local function isTyping()
     return name ~= nil and name:match("^ChatFrame%d+EditBox$") ~= nil
 end
 
+-- The game doesn't tell addons what is drawn on the minimap, so compare where
+-- quest markers are on the zone map with where the player is standing.
+-- Returns whether one is in range, plus details for /vact quests.
+local requestedMap
+local function scanQuests()
+    local info = { objectives = 0, available = 0 }
+    local map = C_Map.GetBestMapForUnit("player")
+    if not map then return false, info end
+    info.map = map
+
+    local markers = {}
+    for _, quest in ipairs(C_QuestLog.GetQuestsOnMap(map) or {}) do
+        info.objectives = info.objectives + 1
+        -- standing inside a quest's shaded area
+        if C_Minimap.IsInsideQuestBlob(quest.questID) then info.inside = true end
+        table.insert(markers, quest)
+    end
+    if C_QuestLine then
+        if requestedMap ~= map then
+            requestedMap = map
+            C_QuestLine.RequestQuestLinesForMap(map)
+        end
+        for _, line in ipairs(C_QuestLine.GetAvailableQuestLines(map) or {}) do
+            if not (line.isHidden or line.inProgress) then
+                info.available = info.available + 1
+                table.insert(markers, line)
+            end
+        end
+    end
+
+    local position = C_Map.GetPlayerMapPosition(map, "player")
+    if position then
+        local px, py = position:GetXY()
+        local width, height = C_Map.GetMapWorldSize(map) -- in yards
+        info.radius = C_Minimap.GetViewRadius()
+        for _, marker in ipairs(markers) do
+            local dx, dy = (marker.x - px) * width, (marker.y - py) * height
+            local distance = math.sqrt(dx * dx + dy * dy)
+            info.nearest = math.min(distance, info.nearest or distance)
+        end
+    end
+    local near = info.nearest ~= nil and info.nearest <= info.radius
+    return info.inside or near, info
+end
+
+local questNear, questCheckedAt = false, -100
+local function isQuestNear(now)
+    if not db.questMinimap then return false end
+    if now - questCheckedAt >= 0.5 then
+        questCheckedAt = now
+        -- these can fail, for instance where the game hides your position
+        local ok, near = pcall(scanQuests)
+        questNear = ok and near or false
+    end
+    return questNear
+end
+
 local function readState(now)
     local combat = UnitAffectingCombat("player") and true or false
     if combat then combatEndedAt = now end
 
     return {
+        quest = isQuestNear(now),
         combat = combat or (now - combatEndedAt) < db.combatLinger,
         resting = IsResting() and true or false, -- in an inn or city
         grouped = IsInGroup() and true or false,
@@ -171,6 +230,7 @@ local function update(group, state, elapsed)
         or (group.bars and state.dragging)
         or mode.show(state)
         or (group.chat and state.chat)
+        or (group.minimap and state.quest)
         or isHovered(group)
     local goal = show and 1 or 0
     local duration = math.max(0.001, show and db.fadeIn or db.fadeOut)
@@ -257,6 +317,18 @@ SlashCmdList.VANISHINGACT = function(msg)
                 say("   not found: " .. table.concat(missing, ", "))
             end
         end
+    elseif msg == "quests" then
+        local ok, near, info = pcall(scanQuests)
+        if not ok then
+            say("couldn't read quest locations: " .. tostring(near))
+        else
+            say(("map %s: %d quest objectives, %d available quests"):format(
+                tostring(info.map), info.objectives, info.available))
+            say(("nearest %s yd, minimap reaches %s yd, in quest area: %s, showing: %s"):format(
+                info.nearest and math.floor(info.nearest) or "?",
+                info.radius and math.floor(info.radius) or "?",
+                info.inside and "yes" or "no", near and "yes" or "no"))
+        end
     elseif msg == "what" then
         -- name whatever is under the mouse, to help add new frames
         local f = GetMouseFoci and GetMouseFoci()[1]
@@ -267,6 +339,6 @@ SlashCmdList.VANISHINGACT = function(msg)
         end
         say(#names > 0 and table.concat(names, " < ") or "nothing under the mouse")
     else
-        say("/vact (on/off), /vact options, /vact status, /vact what")
+        say("/vact (on/off), /vact options, /vact status, /vact quests, /vact what")
     end
 end

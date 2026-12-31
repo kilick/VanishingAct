@@ -10,4 +10,5 @@ read_globals = {
     "UIParent", "WorldFrame", "EditModeManagerFrame", "Minimap",
     "InCombatLockdown", "Settings", "CreateSettingsListSectionHeaderInitializer",
     "MinimalSliderWithSteppersMixin",
+    "C_Map", "C_Minimap", "C_QuestLog", "C_QuestLine",
 }

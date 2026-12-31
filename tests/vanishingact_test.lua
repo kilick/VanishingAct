@@ -209,5 +209,41 @@ test("saved settings load, 'off' from 0.1 carries over, bad values reset", funct
     assert(db().mode_buffs == 1 and db().fadeOut == 3 and db().mode_bags == 5)
 end)
 
+test("minimap shows when a quest marker comes into range", function()
+    wow.quests = { { questID = 7, x = 0.8, y = 0.5 } } -- 300 yards away
+    wow.run(4); hidden("MinimapCluster")
+    wow.playerX = 0.75; wow.run(1) -- 50 yards
+    visible("MinimapCluster"); assert(Minimap.shown); hidden("MainActionBar")
+    wow.playerX = 0.5; wow.run(5); hidden("MinimapCluster")
+end)
+
+test("a new quest nearby or standing in a quest area shows it too", function()
+    wow.run(4); wow.questLines = { { x = 0.55, y = 0.5 } }; wow.run(1)
+    visible("MinimapCluster")
+    wow.questLines = { { x = 0.55, y = 0.5, isHidden = true } }; wow.run(5)
+    hidden("MinimapCluster")
+    wow.quests, wow.blob = { { questID = 7, x = 0.9, y = 0.5 } }, 7; wow.run(1)
+    visible("MinimapCluster")
+end)
+
+test("quest option off, or no player position, leaves the minimap hidden", function()
+    wow.quests = { { questID = 7, x = 0.5, y = 0.5 } }
+    db().questMinimap = false; wow.run(4); hidden("MinimapCluster")
+    db().questMinimap, wow.playerX = true, nil; wow.run(4); hidden("MinimapCluster")
+end)
+
+test("a failing quest API doesn't break the addon", function()
+    C_QuestLog.GetQuestsOnMap = function() error("nope") end
+    wow.run(4); hidden("MinimapCluster"); hidden("MainActionBar")
+    SlashCmdList.VANISHINGACT("quests")
+    assert(printed():find("couldn't read"))
+end)
+
+test("/vact quests reports what it sees", function()
+    wow.quests = { { questID = 7, x = 0.8, y = 0.5 } }
+    SlashCmdList.VANISHINGACT("quests")
+    assert(printed():find("1 quest objectives") and printed():find("nearest 300"), printed())
+end)
+
 realPrint(passed .. " passed, " .. failed .. " failed")
 os.exit(failed == 0 and 0 or 1)
