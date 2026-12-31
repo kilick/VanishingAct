@@ -1,52 +1,96 @@
 -- Vanishing Act: softly fade out any UI you aren't using.
 -- Only alpha is ever changed (never Show/Hide), so it is safe in combat.
 
-local FADE_IN       = 0.20 -- seconds to fade in
-local FADE_OUT      = 3.00 -- seconds to fade out
-local COMBAT_LINGER = 4.0  -- combat UI stays this long after a fight
-local CHAT_LINGER   = 10.0 -- chat stays this long after a new message
-local HOVER_PAD     = 8    -- extra pixels around a frame that count as hovering
+local addonName, ns = ...
 
--- Everything shows in a party or raid, in combat or on mouseover.
--- Chat also shows for messages, and the minimap while you rest in town.
 -- A group fades as one: hovering any frame in it reveals all of them.
+-- "key" names the group's saved setting, so don't change it once released.
 -- Frame names that don't exist are skipped (see /vact status).
 local GROUPS = {
-    { name = "bottom bars", bars = true, frames = {
+    { key = "bottomBars", name = "Bottom bars", bars = true, frames = {
         "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight",
         "StanceBar", "PetActionBar" } },
-    { name = "right bars", bars = true, frames = {
+    { key = "rightBars", name = "Right bars", bars = true, frames = {
         "MultiBarRight", "MultiBarLeft" } },
-    { name = "extra bars", bars = true, frames = {
+    { key = "extraBars", name = "Extra bars", bars = true, frames = {
         "MultiBar5", "MultiBar6", "MultiBar7" } },
-    { name = "totems", bars = true, frames = {
+    { key = "totems", name = "Totems", bars = true, frames = {
         "MultiCastActionBarFrame", "TotemFrame" } },
-    { name = "damage meter", frames = {
+    { key = "damageMeter", name = "Damage meter", frames = {
         "DamageMeter", "DamageMeterSessionWindow1",
         "DamageMeterSessionWindow2", "DamageMeterSessionWindow3" } },
-    { name = "cooldowns", frames = {
+    { key = "cooldowns", name = "Cooldowns", frames = {
         "EssentialCooldownViewer", "UtilityCooldownViewer",
         "BuffIconCooldownViewer", "BuffBarCooldownViewer" } },
-    { name = "player frame", frames = { "PlayerFrame", "PetFrame" } },
-    { name = "target frame", frames = { "TargetFrame", "FocusFrame" } },
-    { name = "group frames", frames = {
+    { key = "playerFrame", name = "Player frame", frames = { "PlayerFrame", "PetFrame" } },
+    { key = "targetFrame", name = "Target frame", frames = { "TargetFrame", "FocusFrame" } },
+    { key = "groupFrames", name = "Group frames", frames = {
         "PartyFrame", "CompactRaidFrameContainer" } },
-    { name = "minimap", minimap = true, frames = {
+    { key = "minimap", name = "Minimap", minimap = true, frames = {
         "MinimapCluster", "GameTimeFrame", "QueueStatusButton" } },
-    { name = "quest tracker", frames = { "ObjectiveTrackerFrame" } },
-    { name = "buffs", frames = { "BuffFrame", "DebuffFrame" } },
-    { name = "menu and bags", frames = { "MicroMenuContainer", "BagsBar" } },
-    { name = "xp bar", frames = {
+    { key = "questTracker", name = "Quest tracker", frames = { "ObjectiveTrackerFrame" } },
+    { key = "buffs", name = "Buffs", frames = { "BuffFrame", "DebuffFrame" } },
+    { key = "menu", name = "Menu buttons", frames = { "MicroMenuContainer" } },
+    { key = "bags", name = "Bags", frames = { "BagsBar" } },
+    { key = "xpBar", name = "XP bar", frames = {
         "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" } },
-    { name = "chat", chat = true, frames = {
+    { key = "chat", name = "Chat", chat = true, frames = {
         "ChatFrame1", "ChatFrame2", "ChatFrame3", "ChatFrame4", "ChatFrame5",
         "GeneralDockManager", "ChatFrame1ButtonFrame", "ChatFrameMenuButton",
         "ChatFrameChannelButton", "QuickJoinToastButton",
         "ChatFrame1EditBox", "ChatFrame1EditBoxPrompt" } },
 }
 
-local enabled = true
+-- When a group shows. Hovering the mouse shows it in every mode.
+local MODES = {
+    { name = "Combat and group",
+      show = function(st) return st.combat or st.grouped end },
+    { name = "Combat, group and town",
+      show = function(st) return st.combat or st.grouped or st.resting end },
+    { name = "Combat only", show = function(st) return st.combat end },
+    { name = "Mouseover only", show = function() return false end },
+    { name = "Always show", show = function() return true end, release = true },
+}
+
+local DEFAULTS = {
+    enabled = true,
+    fadeIn = 0.2,       -- seconds to fade in
+    fadeOut = 3,        -- seconds to fade out
+    combatLinger = 4,   -- seconds combat UI stays after a fight
+    chatLinger = 10,    -- seconds chat stays after a message
+    hoverPad = 8,       -- extra pixels around a frame that count as hovering
+    chatMessages = true,
+    publicChat = true,  -- General, Trade and other channels
+    emotes = true,
+}
+for _, group in ipairs(GROUPS) do
+    DEFAULTS["mode_" .. group.key] = group.minimap and 2 or 1
+end
+
+ns.GROUPS, ns.MODES, ns.DEFAULTS = GROUPS, MODES, DEFAULTS
+
+-- replaced by the saved settings once they load
+local db = {}
+for key, value in pairs(DEFAULTS) do db[key] = value end
+
 local combatEndedAt, chatAt = -100, -100
+
+local function loadSettings()
+    VanishingActDB = VanishingActDB or {}
+    db = VanishingActDB
+    -- version 0.1 saved "disabled" instead of "enabled"
+    if db.disabled ~= nil then
+        db.enabled = not db.disabled
+        db.disabled = nil
+    end
+    for key, value in pairs(DEFAULTS) do
+        if type(db[key]) ~= type(value) then db[key] = value end
+    end
+    for _, group in ipairs(GROUPS) do
+        local key = "mode_" .. group.key
+        if not MODES[db[key]] then db[key] = DEFAULTS[key] end
+    end
+end
 
 local function say(msg)
     print("|cff88ccffVanishing Act:|r " .. msg)
@@ -63,10 +107,10 @@ local function readState(now)
     if combat then combatEndedAt = now end
 
     return {
-        combat = combat or (now - combatEndedAt) < COMBAT_LINGER,
+        combat = combat or (now - combatEndedAt) < db.combatLinger,
         resting = IsResting() and true or false, -- in an inn or city
         grouped = IsInGroup() and true or false,
-        chat   = isTyping() or (now - chatAt) < CHAT_LINGER,
+        chat   = isTyping() or (now - chatAt) < db.chatLinger,
         -- show everything while arranging the UI
         editing = EditModeManagerFrame and EditModeManagerFrame:IsShown(),
         -- show bars while dragging a spell or item onto them
@@ -75,9 +119,10 @@ local function readState(now)
 end
 
 local function isHovered(group)
+    local pad = db.hoverPad
     for _, name in ipairs(group.frames) do
         local f = _G[name]
-        if f and f:IsVisible() and f:IsMouseOver(HOVER_PAD, -HOVER_PAD, -HOVER_PAD, HOVER_PAD) then
+        if f and f:IsVisible() and f:IsMouseOver(pad, -pad, -pad, pad) then
             return true
         end
     end
@@ -106,39 +151,69 @@ local function apply(group, alpha)
     end
 end
 
+-- Show a group and stop touching it, so the game is in charge of it again.
+local function release(group)
+    if group.released then return end
+    group.released, group.alpha = true, 1
+    apply(group, 1)
+end
+
+local function releaseAll()
+    for _, group in ipairs(GROUPS) do release(group) end
+end
+
+local function update(group, state, elapsed)
+    local mode = MODES[db["mode_" .. group.key]]
+    if mode.release then return release(group) end
+    group.released = false
+
+    local show = state.editing
+        or (group.bars and state.dragging)
+        or mode.show(state)
+        or (group.chat and state.chat)
+        or isHovered(group)
+    local goal = show and 1 or 0
+    local duration = math.max(0.001, show and db.fadeIn or db.fadeOut)
+    local alpha = group.alpha or 1
+    if alpha < goal then
+        alpha = math.min(goal, alpha + elapsed / duration)
+    elseif alpha > goal then
+        alpha = math.max(goal, alpha - elapsed / duration)
+    end
+    group.alpha = alpha
+    -- set every frame, because the game sometimes resets alpha itself
+    apply(group, alpha)
+end
+
 local driver = CreateFrame("Frame")
 
 driver:SetScript("OnUpdate", function(_, elapsed)
-    if not enabled then return end
+    if not db.enabled then return releaseAll() end
     local state = readState(GetTime())
     for _, group in ipairs(GROUPS) do
-        local show = state.editing
-            or (group.bars and state.dragging)
-            or state.grouped
-            or state.combat
-            or (group.chat and state.chat)
-            or (group.minimap and state.resting)
-            or isHovered(group)
-        local goal = show and 1 or 0
-        local alpha = group.alpha or 1
-        if alpha < goal then
-            alpha = math.min(goal, alpha + elapsed / FADE_IN)
-        elseif alpha > goal then
-            alpha = math.max(goal, alpha - elapsed / FADE_OUT)
-        end
-        group.alpha = alpha
-        -- set every frame, because the game sometimes resets alpha itself
-        apply(group, alpha)
+        update(group, state, elapsed)
     end
 end)
 
+local EMOTES = { CHAT_MSG_EMOTE = true, CHAT_MSG_TEXT_EMOTE = true }
+
+local function chatCounts(event)
+    if not db.chatMessages then return false end
+    if event == "CHAT_MSG_CHANNEL" then return db.publicChat end
+    if EMOTES[event] then return db.emotes end
+    return true
+end
+
 driver:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
-        if arg1 == "VanishingAct" then
-            VanishingActDB = VanishingActDB or {}
-            enabled = not VanishingActDB.disabled
+        if arg1 ~= addonName then return end
+        loadSettings()
+        if ns.BuildOptions then
+            -- the addon still works if the options page can't be built
+            local ok, err = pcall(ns.BuildOptions, db)
+            if not ok then say("options page failed to load: " .. tostring(err)) end
         end
-    else
+    elseif chatCounts(event) then
         chatAt = GetTime()
     end
 end)
@@ -160,16 +235,17 @@ SlashCmdList.VANISHINGACT = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 
     if msg == "" then
-        enabled = not enabled
-        VanishingActDB = VanishingActDB or {}
-        VanishingActDB.disabled = not enabled
-        if not enabled then
-            for _, group in ipairs(GROUPS) do
-                group.alpha = 1
-                apply(group, 1)
-            end
+        db.enabled = not db.enabled
+        if not db.enabled then releaseAll() end
+        say(db.enabled and "on" or "off")
+    elseif msg == "options" or msg == "config" then
+        if not ns.category then
+            say("the options page isn't available")
+        elseif InCombatLockdown() then
+            say("open the options after combat")
+        else
+            Settings.OpenToCategory(ns.category:GetID())
         end
-        say(enabled and "on" or "off")
     elseif msg == "status" then
         for _, group in ipairs(GROUPS) do
             local found, missing = {}, {}
@@ -191,6 +267,6 @@ SlashCmdList.VANISHINGACT = function(msg)
         end
         say(#names > 0 and table.concat(names, " < ") or "nothing under the mouse")
     else
-        say("/vact (on/off), /vact status, /vact what")
+        say("/vact (on/off), /vact options, /vact status, /vact what")
     end
 end

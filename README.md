@@ -15,19 +15,27 @@ A World of Warcraft: Forever addon that softly fades out the interface when you 
 Things take 3 seconds to fade out. Everything also shows in Edit Mode, and your action
 bars show while you drag a spell or item. The minimap is switched off once it has faded.
 
+## Options
+
+Open **Options > AddOns > Vanishing Act**, or type `/vact options`.
+
+- **Each part of the interface:** combat and group, combat, group and town, combat only,
+  mouseover only, or always show. Mouseover works in every mode.
+- **Timing:** fade in, fade out, how long things stay after combat, and mouseover reach.
+- **Chat:** whether messages bring it up, which kinds, and for how long.
+
+The table above describes the default settings.
+
 ## Commands
 
 - `/vact` turns it on or off
+- `/vact options` opens the settings
 - `/vact status` lists which interface frames it found
 - `/vact what` names the frame under your mouse (useful for bug reports)
 
 ## Install by hand
 
-Copy `VanishingAct.toc` and `VanishingAct.lua` into a folder named `VanishingAct` inside `_forever_/Interface/AddOns`.
-
-## Changing the timings
-
-Edit the values at the top of `VanishingAct.lua`.
+Copy `VanishingAct.toc`, `VanishingAct.lua` and `Options.lua` into a folder named `VanishingAct` inside `_forever_/Interface/AddOns`.
 
 ## Development
 

@@ -1,7 +1,8 @@
 ## Interface: 16001
 ## Title: Vanishing Act
 ## Notes: Softly fades out any UI you aren't using.
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: VanishingActDB
 
 VanishingAct.lua
+Options.lua

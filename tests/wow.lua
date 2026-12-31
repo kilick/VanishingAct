@@ -29,6 +29,43 @@ local function newFrame(name)
     return f
 end
 
+-- Mirrors the argument order of Blizzard's Settings functions on Forever.
+function wow.fakeSettings()
+    local category = { GetID = function() return 42 end }
+    local layout = { AddInitializer = function() end }
+    local function check(setting, kind)
+        assert(setting and setting.kind == kind, "wrong setting type for a " .. kind .. " control")
+    end
+    return {
+        RegisterVerticalLayoutCategory = function() return category, layout end,
+        RegisterAddOnCategory = function(c) assert(c == category); wow.registered = c end,
+        RegisterAddOnSetting = function(c, variable, key, tbl, kind, name, default)
+            assert(c == category and type(variable) == "string" and type(name) == "string")
+            assert(type(default) == kind and type(tbl[key]) == kind, "bad setting " .. key)
+            assert(not wow.settings[key], "registered twice: " .. key)
+            wow.settings[key] = { kind = kind, name = name }
+            return wow.settings[key]
+        end,
+        CreateCheckbox = function(_, setting) check(setting, "boolean") end,
+        CreateSlider = function(_, setting, options)
+            check(setting, "number"); assert(options.max > options.min)
+        end,
+        CreateSliderOptions = function(min, max, step)
+            return { min = min, max = max, step = step,
+                     SetLabelFormatter = function(_, _, fn) assert(fn(min)) end }
+        end,
+        CreateDropdown = function(_, setting, options)
+            check(setting, "number"); assert(#options() > 1)
+        end,
+        CreateControlTextContainer = function()
+            local data = {}
+            return { Add = function(_, v, label) data[#data + 1] = { v, label } end,
+                     GetData = function() return data end }
+        end,
+        OpenToCategory = function(id) wow.openedCategory = id end,
+    }
+end
+
 -- Starts a fresh game: resets state, creates the named frames, loads the addon.
 function wow.load(addonDir, addonName, frameNames)
     wow.now, wow.moving, wow.combat, wow.target, wow.taxi = 1000, false, false, false, false
@@ -49,7 +86,13 @@ function wow.load(addonDir, addonName, frameNames)
     _G.GetMouseFoci = function() return wow.mouseFoci end
     _G.SlashCmdList = {}
     _G.UIParent, _G.WorldFrame = {}, {}
-    _G.VanishingActDB, _G.EditModeManagerFrame = nil, nil
+    _G.VanishingActDB, _G.EditModeManagerFrame = wow.saved, nil
+    wow.saved = nil
+    wow.inLockdown, wow.settings, wow.openedCategory = false, {}, nil
+    _G.InCombatLockdown = function() return wow.inLockdown end
+    _G.CreateSettingsListSectionHeaderInitializer = function(name) return { header = name } end
+    _G.MinimalSliderWithSteppersMixin = { Label = { Right = 2 } }
+    _G.Settings = wow.fakeSettings()
     _G.CreateFrame = function()
         local f = newFrame()
         table.insert(wow.frames, f)
@@ -60,7 +103,13 @@ function wow.load(addonDir, addonName, frameNames)
         newFrame(name)
     end
 
-    assert(loadfile(addonDir .. "/" .. addonName .. ".lua"))(addonName, {})
+    -- load the files the .toc lists, sharing one private table, like the game
+    local ns = {}
+    for line in io.lines(addonDir .. "/" .. addonName .. ".toc") do
+        if line:match("%.lua%s*$") then
+            assert(loadfile(addonDir .. "/" .. line:match("^%s*(.-)%s*$")))(addonName, ns)
+        end
+    end
     wow.fire("ADDON_LOADED", addonName)
 end
 

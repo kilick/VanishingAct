@@ -8,4 +8,6 @@ read_globals = {
     "CreateFrame", "GetTime", "UnitAffectingCombat", "IsInGroup", "IsResting",
     "GetCursorInfo", "GetCurrentKeyBoardFocus", "GetMouseFoci",
     "UIParent", "WorldFrame", "EditModeManagerFrame", "Minimap",
+    "InCombatLockdown", "Settings", "CreateSettingsListSectionHeaderInitializer",
+    "MinimalSliderWithSteppersMixin",
 }

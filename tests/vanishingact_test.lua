@@ -6,6 +6,7 @@ local FRAMES = {
     "DamageMeter", "PlayerFrame", "TargetFrame", "MinimapCluster", "BagsBar",
     "ChatFrame1", "ChatFrame1EditBox", "GeneralDockManager",
     "MultiCastActionBarFrame", "Minimap",
+    "MicroMenuContainer",
 }
 
 local passed, failed = 0, 0
@@ -91,9 +92,9 @@ test("/vact turns off, restores everything and is remembered", function()
     wow.run(4)
     SlashCmdList.VANISHINGACT(""); visible("MainActionBar"); visible("BagsBar")
     wow.run(4); visible("MainActionBar")
-    assert(VanishingActDB.disabled == true)
+    assert(VanishingActDB.enabled == false)
     SlashCmdList.VANISHINGACT(""); wow.run(4); hidden("MainActionBar")
-    assert(VanishingActDB.disabled == false)
+    assert(VanishingActDB.enabled == true)
 end)
 
 test("/vact status and /vact what print without errors", function()
@@ -137,6 +138,75 @@ test("resting in town keeps the minimap up, and nothing else", function()
     hidden("MainActionBar"); hidden("BagsBar"); hidden("ChatFrame1")
     wow.resting = false; wow.run(4)
     hidden("MinimapCluster"); assert(not Minimap.shown)
+end)
+
+local function db() return VanishingActDB end
+local function printed() return table.concat(wow.printed, "\n") end
+
+test("the options page registers without errors", function()
+    assert(not printed():find("failed to load"), printed())
+    assert(wow.registered, "category not added to the AddOns list")
+    for key in pairs(db()) do assert(wow.settings[key], "no control for " .. key) end
+end)
+
+test("/vact options opens the page, but not in combat", function()
+    wow.inLockdown = true; SlashCmdList.VANISHINGACT("options")
+    assert(not wow.openedCategory)
+    wow.inLockdown = false; SlashCmdList.VANISHINGACT("options")
+    assert(wow.openedCategory == 42)
+end)
+
+test("each mode shows what it says", function()
+    local expect = { -- combat, group, town
+        { true, true, false }, { true, true, true }, { true, false, false },
+        { false, false, false }, { true, true, true },
+    }
+    for mode, shows in ipairs(expect) do
+        for i, state in ipairs({ "combat", "grouped", "resting" }) do
+            db().mode_rightBars = mode
+            wow.combat, wow.grouped, wow.resting = false, false, false
+            wow.run(12); wow[state] = true; wow.run(1)
+            local want = shows[i] and 1 or 0
+            assert(MultiBarRight.alpha == want, "mode " .. mode .. " " .. state)
+        end
+    end
+end)
+
+test("'always show' hands the frame back to the game", function()
+    wow.run(4); db().mode_minimap = 5; wow.run(1)
+    visible("MinimapCluster"); assert(Minimap.shown)
+    MinimapCluster.alpha = 0.5; wow.run(1)
+    assert(MinimapCluster.alpha == 0.5, "still overriding the game")
+    db().mode_minimap = 1; wow.run(4); hidden("MinimapCluster")
+end)
+
+test("unticking Enable shows everything", function()
+    wow.run(4); db().enabled = false; wow.run(1)
+    visible("MainActionBar"); assert(Minimap.shown)
+    db().enabled = true; wow.run(4); hidden("MainActionBar")
+end)
+
+test("the timing sliders are used, including zero", function()
+    db().fadeOut, db().combatLinger = 0, 0
+    wow.run(0.1); hidden("MainActionBar")
+    db().fadeIn = 0; wow.combat = true; wow.run(0.1); visible("MainActionBar")
+    wow.combat = false; wow.run(0.1); hidden("MainActionBar")
+end)
+
+test("chat options choose which messages count", function()
+    db().publicChat, db().emotes = false, false
+    wow.run(4)
+    wow.fire("CHAT_MSG_CHANNEL"); wow.fire("CHAT_MSG_EMOTE"); wow.run(1); hidden("ChatFrame1")
+    wow.fire("CHAT_MSG_SAY"); wow.run(1); visible("ChatFrame1")
+    db().chatMessages = false; wow.run(20)
+    wow.fire("CHAT_MSG_SAY"); wow.run(1); hidden("ChatFrame1")
+end)
+
+test("saved settings load, 'off' from 0.1 carries over, bad values reset", function()
+    wow.saved = { disabled = true, mode_buffs = 99, fadeOut = "soon", mode_bags = 5 }
+    wow.load(".", "VanishingAct", FRAMES)
+    assert(db().enabled == false and db().disabled == nil)
+    assert(db().mode_buffs == 1 and db().fadeOut == 3 and db().mode_bags == 5)
 end)
 
 realPrint(passed .. " passed, " .. failed .. " failed")
