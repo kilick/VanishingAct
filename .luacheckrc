@@ -6,6 +6,7 @@ globals = { "VanishingActDB", "SlashCmdList", "SLASH_VANISHINGACT1" }
 
 read_globals = {
     "CreateFrame", "GetTime", "UnitAffectingCombat", "IsInGroup", "IsResting", "GetSubZoneText",
+    "C_CurveUtil", "CreateColor", "Enum", "UnitHealthPercent",
     "hooksecurefunc", "ChatTypeInfo", "NUM_CHAT_WINDOWS",
     "GetCursorInfo", "GetCurrentKeyBoardFocus", "GetMouseFoci",
     "UIParent", "WorldFrame", "EditModeManagerFrame", "Minimap",

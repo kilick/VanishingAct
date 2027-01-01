@@ -24,6 +24,7 @@ Open **Options > AddOns > Vanishing Act**, or type `/vact options`.
   mouseover only, or always show. Mouseover works in every mode.
 - **Timing:** fade in, fade out, how long things stay after combat, and mouseover reach.
 - **Minimap:** whether nearby quests bring it up.
+- **Player frame:** stays visible while your health is below 75% (adjustable).
 - **Chat:** whether messages bring it up, which kinds, and for how long.
 
 The table above describes the default settings.

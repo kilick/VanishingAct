@@ -80,6 +80,23 @@ function wow.load(addonDir, addonName, frameNames)
     _G.UnitAffectingCombat = function() return wow.combat end
     _G.IsInGroup = function() return wow.grouped end
     _G.IsResting = function() return wow.resting end
+    wow.health = 1
+    _G.Enum = { LuaCurveType = { Step = 1 } }
+    _G.CreateColor = function(r, g, b, a) return { GetRGBA = function() return r, g, b, a end } end
+    _G.C_CurveUtil = { CreateColorCurve = function()
+        local points = {}
+        return { points = points, SetType = function() end,
+                 ClearPoints = function() for i = #points, 1, -1 do points[i] = nil end end,
+                 AddPoint = function(_, x, y) points[#points + 1] = { x, y } end }
+    end }
+    -- a step curve: the last point at or below the health
+    _G.UnitHealthPercent = function(_, _, curve)
+        local value
+        for _, point in ipairs(curve.points) do
+            if wow.health >= point[1] then value = point[2] end
+        end
+        return value
+    end
     _G.hooksecurefunc = function(object, method, hook)
         local original = object[method]
         object[method] = function(...) original(...); hook(...) end

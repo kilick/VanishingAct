@@ -84,6 +84,7 @@ local DEFAULTS = {
     publicChat = true,  -- General, Trade and other channels
     emotes = true,
     questMinimap = true, -- show the minimap when quest markers are near
+    lowHealth = 75,     -- keep the player frame up below this % of health (0 is off)
 }
 for _, group in ipairs(GROUPS) do
     DEFAULTS["mode_" .. group.key] = group.minimap and 2 or 1
@@ -224,11 +225,38 @@ local function setMinimapShown(show)
     end
 end
 
+-- The game keeps your health secret from addons, so it can't be compared here.
+-- Instead the game is given a curve (opaque below the line, faded above it) and
+-- picks the alpha itself; that answer can only be handed on to SetAlpha.
+local healthCurve, curveLine, curveAlpha
+local function setAlphaByHealth(frame, faded)
+    if not healthCurve then
+        healthCurve = C_CurveUtil.CreateColorCurve()
+        healthCurve:SetType(Enum.LuaCurveType.Step)
+    end
+    local line = db.lowHealth / 100
+    if line ~= curveLine or faded ~= curveAlpha then
+        healthCurve:ClearPoints()
+        healthCurve:AddPoint(0, CreateColor(1, 1, 1, 1))
+        healthCurve:AddPoint(line, CreateColor(1, 1, 1, faded))
+        curveLine, curveAlpha = line, faded
+    end
+    local color = UnitHealthPercent("player", false, healthCurve)
+    local _, _, _, alpha = color:GetRGBA()
+    frame:SetAlpha(alpha)
+end
+
 local function apply(group, alpha)
     if group.minimap then setMinimapShown(alpha > 0) end
     for _, name in ipairs(group.frames) do
         local f = _G[name]
-        if f then f:SetAlpha(alpha) end
+        if f then
+            local byHealth = name == "PlayerFrame" and alpha < 1 and db.lowHealth > 0
+            -- if the game won't answer, fade as usual
+            if not (byHealth and pcall(setAlphaByHealth, f, alpha)) then
+                f:SetAlpha(alpha)
+            end
+        end
     end
 end
 

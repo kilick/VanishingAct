@@ -59,6 +59,10 @@ function ns.BuildOptions(db)
     checkbox(category, db, "questMinimap", "Show minimap near quests",
         "Show the minimap when a quest objective, turn-in or new quest is in its range.")
 
+    header(layout, "Player frame")
+    slider(category, db, "lowHealth", "Stay visible below health", 0, 100, 5, "%",
+        "Keeps your player frame up while your health is under this. 0 turns it off.")
+
     header(layout, "Chat")
     checkbox(category, db, "chatMessages", "Show chat for new messages",
         "Turn off to show chat only by the mode above, mouseover or while typing.")
