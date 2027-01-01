@@ -1,4 +1,4 @@
-## Unreleased
+## Version 0.3.1
 
 - Towns such as Lakeshire now count as town, not only inns and capital cities
   (matched by name, English clients).
